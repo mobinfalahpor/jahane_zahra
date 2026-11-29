@@ -354,6 +354,15 @@ function buildBodyFurTexture(p: BreedPalette): THREE.CanvasTexture {
     return { angle: Math.PI * 0.5 + flankTilt, len: 10 + (x % 10) };
   });
 
+  // Warm orange rump blend at v=0 (canvas bottom) so cream belly never pinches into a white dot under tail
+  const rumpBlend = ctx.createLinearGradient(0, size * 0.84, 0, size);
+  rumpBlend.addColorStop(0, 'rgba(0,0,0,0)');
+  rumpBlend.addColorStop(1, p.furMid);
+  ctx.globalAlpha = 0.92;
+  ctx.fillStyle = rumpBlend;
+  ctx.fillRect(0, size * 0.84, size, size * 0.16);
+  ctx.globalAlpha = 1;
+
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = THREE.RepeatWrapping;
@@ -369,17 +378,18 @@ function buildTailFurTexture(p: BreedPalette): THREE.CanvasTexture {
   canvas.height = size;
   const ctx = canvas.getContext('2d')!;
 
+  // Canvas y=0 corresponds to UV v=1 (tail TIP); y=size corresponds to UV v=0 (tail BASE)
   const grad = ctx.createLinearGradient(0, 0, 0, size);
-  grad.addColorStop(0, p.furMid);
-  grad.addColorStop(0.75, p.fur);
-  grad.addColorStop(0.9, p.creamWarm);
-  grad.addColorStop(1, p.belly);
+  grad.addColorStop(0, p.belly);
+  grad.addColorStop(0.11, p.creamWarm);
+  grad.addColorStop(0.28, p.fur);
+  grad.addColorStop(1, p.furMid);
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, size, size);
 
-  // Classic ringed tabby tail bands fading toward a soft cream tip
+  // Classic ringed tabby tail bands starting from base up toward cream tip
   for (let i = 0; i < 6; i++) {
-    const y = 36 + i * 68;
+    const y = size - 56 - i * 68;
     ctx.globalAlpha = 0.5 - i * 0.04;
     ctx.fillStyle = p.stripe;
     ctx.fillRect(0, y, size, 24);

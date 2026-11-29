@@ -267,14 +267,16 @@ export function createSculptedCatNoseGeometry(): THREE.BufferGeometry {
   });
   geo.center();
 
-  // Gently curve nose wings back & sculpt subtle philtrum groove + nostril dimples
+  // Gently dome the front surface, curve nose wings back & sculpt philtrum + nostril dimples
   const pos = geo.attributes.position as THREE.BufferAttribute;
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i);
     const y = pos.getY(i);
     let z = pos.getZ(i);
     if (z > 0) {
-      z -= Math.abs(x) * 0.22;
+      const dome = Math.max(0, 1 - Math.pow(x / 0.025, 2) - Math.pow(y / 0.018, 2));
+      z += dome * 0.0048;
+      z -= Math.abs(x) * 0.24;
       // Vertical philtrum indent along lower midline
       const philtrum = Math.exp(-Math.pow(x / 0.005, 2)) * smoothstep(0.006, -0.014, y);
       z -= philtrum * 0.003;

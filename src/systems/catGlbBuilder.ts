@@ -660,8 +660,8 @@ function buildArticulatedCatGroup(
     name: 'CatNoseMat',
     color: '#ffffff',
     map: bundle.noseAlbedo,
-    roughness: 0.34,
-    metalness: 0.02,
+    roughness: 0.48,
+    metalness: 0.01,
   });
 
   const mouthInnerMat = new THREE.MeshStandardMaterial({
@@ -832,22 +832,23 @@ function buildArticulatedCatGroup(
   const chin = new THREE.Mesh(new THREE.SphereGeometry(0.042, 16, 12), creamWarmMat);
   chin.scale.set(0.95, 0.68, 0.86);
   chin.position.set(0, -0.015, 0.034);
-  const tongue = new THREE.Mesh(new THREE.SphereGeometry(0.025, 14, 10), mouthInnerMat);
-  tongue.scale.set(0.96, 0.34, 1.32);
-  tongue.position.set(0, 0.002, 0.048);
+  const tongue = new THREE.Mesh(new THREE.SphereGeometry(0.024, 14, 10), mouthInnerMat);
+  tongue.scale.set(0.92, 0.32, 1.24);
+  tongue.position.set(0, -0.004, 0.036);
   jawPivot.add(chin, tongue);
 
   for (const xSign of [1, -1]) {
     const lowerTooth = new THREE.Mesh(new THREE.ConeGeometry(0.004, 0.013, 6), clawMat);
-    lowerTooth.position.set(xSign * 0.015, 0.007, 0.061);
+    lowerTooth.position.set(xSign * 0.015, 0.007, 0.056);
     jawPivot.add(lowerTooth);
   }
 
-  // Sculpted Pebbled Rose-Pink Nose (seated proudly ON muzzle front plane z = 0.274!)
+  // Sculpted Pebbled Rose-Pink Nose (nestled softly on muzzle bridge)
   const nose = new THREE.Mesh(createSculptedCatNoseGeometry(), noseMat);
   nose.name = 'CatNose';
-  nose.scale.set(1.14, 1.14, 1.14);
-  nose.position.set(0, 0.07, 0.274);
+  nose.scale.set(1.1, 1.1, 1.06);
+  nose.position.set(0, 0.069, 0.268);
+  nose.rotation.x = 0.12;
   headLookPivot.add(nose);
 
   // Delicate Philtrum + ":3" Feline Smile
@@ -871,10 +872,10 @@ function buildArticulatedCatGroup(
     [0.028, 0.258, -0.04, -0.085, 0.155],
   ];
   for (const xSign of [1, -1]) {
-    whiskerRows.forEach(([wy, wz, tipDy, tipDz, span]) => {
-      const baseX = xSign * 0.046;
-      const dot = new THREE.Mesh(new THREE.SphereGeometry(0.0028, 6, 6), eyelinerMat);
-      dot.position.set(baseX, wy, wz + 0.007);
+    whiskerRows.forEach(([wy, wz, tipDy, tipDz, span], rowIdx) => {
+      const baseX = xSign * (0.044 + (rowIdx % 2) * 0.004);
+      const dot = new THREE.Mesh(new THREE.SphereGeometry(0.0014, 6, 6), furSolidMat);
+      dot.position.set(baseX, wy, wz + 0.006);
       headLookPivot.add(dot);
 
       const wGeo = createTaperedWhiskerGeometry([
@@ -918,15 +919,15 @@ function buildArticulatedCatGroup(
     outer.position.set(0, 0.062, 0);
     outer.castShadow = true;
 
-    const inner = new THREE.Mesh(createSculptedCatEarGeometry(0.052, 0.118, 0.024, true), earInnerMat);
-    inner.position.set(0, 0.052, 0.017);
+    const inner = new THREE.Mesh(createSculptedCatEarGeometry(0.05, 0.114, 0.022, true), earInnerMat);
+    inner.position.set(0, 0.05, 0.014);
 
-    // Delicate cream ear-furnishing fur tufts at base of inner conch
+    // Delicate cream ear-furnishing fur tufts tucked cleanly inside lower auricle
     for (let k = 0; k < 2; k++) {
-      const tuft = new THREE.Mesh(new THREE.SphereGeometry(0.022 - k * 0.004, 10, 10), bellyMat);
-      tuft.scale.set(0.68, 1.45, 0.58);
-      tuft.position.set(-xSign * (0.018 + k * 0.009), 0.02 + k * 0.02, 0.025);
-      tuft.rotation.z = xSign * (0.48 - k * 0.12);
+      const tuft = new THREE.Mesh(new THREE.SphereGeometry(0.017 - k * 0.003, 10, 10), bellyMat);
+      tuft.scale.set(0.55, 1.25, 0.48);
+      tuft.position.set(-xSign * (0.015 + k * 0.007), 0.018 + k * 0.016, 0.021);
+      tuft.rotation.z = xSign * (0.45 - k * 0.12);
       earGroup.add(tuft);
     }
 
@@ -1046,25 +1047,25 @@ function buildArticulatedCatGroup(
   const makeFrontLeg = (side: 'L' | 'R', x: number, z: number) => {
     const legPivot = new THREE.Group();
     legPivot.name = `LegF${side}`;
-    legPivot.position.set(x, -0.025, z);
+    legPivot.position.set(x, -0.005, z);
 
-    const upperLeg = new THREE.Mesh(new THREE.CapsuleGeometry(0.056, 0.125, 8, 16), furSolidMat);
-    upperLeg.position.set(0, -0.068, -0.01);
+    const upperLeg = new THREE.Mesh(new THREE.CapsuleGeometry(0.054, 0.135, 8, 16), furSolidMat);
+    upperLeg.position.set(0, -0.076, -0.01);
     upperLeg.rotation.x = -0.14;
     upperLeg.castShadow = true;
 
     const elbowPivot = new THREE.Group();
     elbowPivot.name = `ElbowF${side}`;
-    elbowPivot.position.set(0, -0.145, -0.018);
+    elbowPivot.position.set(0, -0.155, -0.018);
 
-    const lowerLeg = new THREE.Mesh(new THREE.CapsuleGeometry(0.044, 0.13, 8, 14), furSolidMat);
-    lowerLeg.position.set(0, -0.075, 0.014);
+    const lowerLeg = new THREE.Mesh(new THREE.CapsuleGeometry(0.044, 0.14, 8, 14), furSolidMat);
+    lowerLeg.position.set(0, -0.08, 0.014);
     lowerLeg.rotation.x = 0.1;
     lowerLeg.castShadow = true;
 
     const pawPivot = new THREE.Group();
     pawPivot.name = `PawF${side}`;
-    pawPivot.position.set(0, -0.165, 0.026); // Total Y drop = -0.335 -> pad bottom y = 0.000
+    pawPivot.position.set(0, -0.175, 0.026); // Total Y drop = -0.335 -> pad bottom y = 0.000
     pawPivot.add(createCatPawGroup(furSolidMat, bellyMat, padPinkMat, clawMat, false));
 
     elbowPivot.add(lowerLeg, pawPivot);

@@ -34,6 +34,11 @@ const AquariumWorld = lazy(() =>
 const ObservatoryWorld = lazy(() =>
   import('./worlds/Observatory/ObservatoryWorld').then((m) => ({ default: m.ObservatoryWorld }))
 );
+const FlowerAtelierWorld = lazy(() =>
+  import('./worlds/FlowerAtelier/FlowerAtelierWorld').then((m) => ({
+    default: m.FlowerAtelierWorld,
+  }))
+);
 
 function WorldLoadingFallback() {
   return (
@@ -147,6 +152,7 @@ export default function App() {
           {activeWorld === 'cafe' && <CloudCafeWorld />}
           {activeWorld === 'aquarium' && <AquariumWorld />}
           {activeWorld === 'observatory' && <ObservatoryWorld />}
+          {activeWorld === 'atelier' && <FlowerAtelierWorld />}
         </Suspense>
       </main>
     </UniverseErrorBoundary>

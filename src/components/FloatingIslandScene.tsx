@@ -1,9 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
-import { Html, OrbitControls, Sparkles, Stars } from '@react-three/drei';
+import { OrbitControls, Sparkles, Stars } from '@react-three/drei';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import * as THREE from 'three';
 import { SceneCanvas } from './SceneCanvas';
+import { IslandLabelsOverlay, IslandLabelsProjector } from './IslandLocationLabel';
 import { WORLDS_META, useUniverseStore } from '../core/store';
 import { getGraphicsProfile } from '../core/graphicsProfile';
 import type { WorldId, WorldMeta } from '../core/types';
@@ -22,7 +23,7 @@ function StylizedTrees({ shadowsEnabled }: { shadowsEnabled: boolean }) {
       [-8.5, 0.9, 2.2, 0.85],
       [-3.5, 1.05, -8.5, 1.1],
       [4.5, 1.05, -7.8, 0.95],
-      [8.8, 0.95, -0.6, 1.05],
+      [9.35, 0.95, -1.65, 0.98],
       [8.2, 0.95, 5.2, 0.88],
       [-2.8, 1.0, 8.2, 0.92],
       [1.8, 0.95, 8.6, 1.0],
@@ -516,40 +517,86 @@ const BuildingMesh = React.memo(function BuildingMesh({
         </group>
       )}
 
-      {hovered && (
-        <Html position={[0, 2.75, 0]} center distanceFactor={14} style={{ pointerEvents: 'none' }}>
-          <div className="px-3.5 py-2 rounded-2xl bg-[#17172F]/95 border border-[#D6B875]/60 text-center shadow-xl whitespace-nowrap">
-            <div className="text-sm font-bold text-[#F1DCCB]">{meta.title}</div>
-            <div className="text-[11px] text-[#D9A9C5] mt-0.5">کلیک برای ورود</div>
-          </div>
-        </Html>
+      {meta.id === 'atelier' && (
+        <group>
+          {/* Enchanted European Florist Studio Cottage */}
+          <mesh position={[0, 0.56, 0]} castShadow>
+            <boxGeometry args={[1.65, 1.05, 1.38]} />
+            <meshStandardMaterial color="#f2e4d3" roughness={0.75} />
+          </mesh>
+          {/* Sage timber-frame trim */}
+          <mesh position={[0, 0.2, 0]}>
+            <boxGeometry args={[1.7, 0.34, 1.42]} />
+            <meshStandardMaterial color="#7e9683" roughness={0.8} />
+          </mesh>
+          {/* Steep European gabled roof */}
+          <mesh position={[0, 1.38, 0]} rotation={[0, Math.PI / 4, 0]} castShadow>
+            <coneGeometry args={[1.35, 0.86, 4]} />
+            <meshStandardMaterial color="#9e6058" roughness={0.68} />
+          </mesh>
+          {/* Conservatory bay skylight */}
+          <mesh position={[-0.32, 1.48, 0.25]} rotation={[0.3, 0, 0]}>
+            <boxGeometry args={[0.42, 0.26, 0.36]} />
+            {enablePhysicalSheen ? (
+              <meshPhysicalMaterial color="#e4f5ea" transparent opacity={0.62} roughness={0.1} clearcoat={1} />
+            ) : (
+              <meshStandardMaterial color="#e4f5ea" transparent opacity={0.62} roughness={0.14} />
+            )}
+          </mesh>
+          {/* Striped boutique awning over entrance */}
+          <mesh position={[0, 0.88, 0.84]} rotation={[0.35, 0, 0]} castShadow>
+            <boxGeometry args={[1.1, 0.08, 0.45]} />
+            <meshStandardMaterial color="#d9899b" roughness={0.72} />
+          </mesh>
+          {/* Warm glowing shop window & arched door */}
+          <mesh position={[-0.36, 0.56, 0.7]}>{warmGlow}<boxGeometry args={[0.42, 0.46, 0.06]} /></mesh>
+          <mesh position={[0.32, 0.42, 0.7]}>
+            <boxGeometry args={[0.36, 0.68, 0.07]} />
+            <meshStandardMaterial color="#6e4b35" roughness={0.68} />
+          </mesh>
+          {/* Miniature blooming flower buckets outside shop */}
+          {[-0.58, -0.35, 0.62].map((fx, i) => (
+            <group key={i} position={[fx, 0.06, 0.88]}>
+              <mesh position={[0, 0.1, 0]}>
+                <cylinderGeometry args={[0.1, 0.08, 0.2, 8]} />
+                <meshStandardMaterial color="#9aa4ab" roughness={0.5} metalness={0.4} />
+              </mesh>
+              <mesh position={[0, 0.24, 0]}>
+                <dodecahedronGeometry args={[0.13, 0]} />
+                <meshStandardMaterial
+                  color={i === 0 ? '#e69fb6' : i === 1 ? '#ecc039' : '#8d7cc8'}
+                  roughness={0.55}
+                />
+              </mesh>
+            </group>
+          ))}
+        </group>
       )}
     </group>
   );
 });
 
-function IslandWorldContent({ onSelectWorld }: { onSelectWorld: (id: WorldId) => void }) {
+function IslandWorldContent({
+  hoveredId,
+  onHover,
+  flyingTo,
+  onSelectBuilding,
+  labelRefs,
+}: {
+  hoveredId: WorldId | null;
+  onHover: (id: WorldId | null) => void;
+  flyingTo: WorldMeta | null;
+  onSelectBuilding: (meta: WorldMeta) => void;
+  labelRefs: React.MutableRefObject<Record<string, HTMLButtonElement | null>>;
+}) {
   const timeOfDay = useUniverseStore((s) => s.environment.timeOfDay);
   const quality = useUniverseStore((s) => s.environment.quality);
   const reducedMotion = useUniverseStore((s) => s.environment.reducedMotion);
   const profile = useMemo(() => getGraphicsProfile(quality, reducedMotion), [quality, reducedMotion]);
 
-  const [hoveredId, setHoveredId] = useState<WorldId | null>(null);
-  const [flyingTo, setFlyingTo] = useState<WorldMeta | null>(null);
   const controlsRef = useRef<OrbitControlsImpl>(null);
   const islandGroupRef = useRef<THREE.Group>(null);
   const { camera } = useThree();
-
-  const handleSelectBuilding = useCallback(
-    (meta: WorldMeta) => {
-      audioEngine.playSfx('sparkle');
-      setFlyingTo(meta);
-      window.setTimeout(() => {
-        onSelectWorld(meta.id);
-      }, 650);
-    },
-    [onSelectWorld]
-  );
 
   useFrame(({ clock }, delta) => {
     const t = clock.getElapsedTime();
@@ -695,17 +742,25 @@ function IslandWorldContent({ onSelectWorld }: { onSelectWorld: (id: WorldId) =>
         />
         <StylizedTrees shadowsEnabled={profile.shadowsEnabled} />
 
-        {/* 9 Interactive Buildings */}
+        {/* 10 Interactive Buildings */}
         {WORLDS_META.map((meta) => (
           <BuildingMesh
             key={meta.id}
             meta={meta}
             hovered={hoveredId === meta.id}
             enablePhysicalSheen={profile.enablePhysicalSheen}
-            onHover={setHoveredId}
-            onSelect={handleSelectBuilding}
+            onHover={onHover}
+            onSelect={onSelectBuilding}
           />
         ))}
+
+        {/* Projected 3D-to-DOM Location Labels */}
+        <IslandLabelsProjector
+          worlds={WORLDS_META}
+          labelRefs={labelRefs}
+          hoveredId={hoveredId}
+          hidden={Boolean(flyingTo)}
+        />
       </group>
 
       <SoaringBirds reducedMotion={profile.systemReducedMotion} />
@@ -729,6 +784,21 @@ export const FloatingIslandScene: React.FC = () => {
   const setActiveWorld = useUniverseStore((s) => s.setActiveWorld);
   const timeOfDay = useUniverseStore((s) => s.environment.timeOfDay);
   const [dedicationOpen, setDedicationOpen] = useState(false);
+  const [hoveredId, setHoveredId] = useState<WorldId | null>(null);
+  const [flyingTo, setFlyingTo] = useState<WorldMeta | null>(null);
+  const labelRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+
+  const handleSelectBuilding = useCallback(
+    (meta: WorldMeta) => {
+      if (flyingTo) return;
+      audioEngine.playSfx('sparkle');
+      setFlyingTo(meta);
+      window.setTimeout(() => {
+        setActiveWorld(meta.id);
+      }, 650);
+    },
+    [flyingTo, setActiveWorld]
+  );
 
   const bgColor =
     timeOfDay === 'day' ? '#4a5687' : timeOfDay === 'night' ? '#0e0e22' : '#17172F';
@@ -736,8 +806,22 @@ export const FloatingIslandScene: React.FC = () => {
   return (
     <div className="w-full h-full relative">
       <SceneCanvas cameraPosition={[0, 9.5, 19.5]} fov={44} bgColor={bgColor} fogNear={24} fogFar={72}>
-        <IslandWorldContent onSelectWorld={setActiveWorld} />
+        <IslandWorldContent
+          hoveredId={hoveredId}
+          onHover={setHoveredId}
+          flyingTo={flyingTo}
+          onSelectBuilding={handleSelectBuilding}
+          labelRefs={labelRefs}
+        />
       </SceneCanvas>
+
+      <IslandLabelsOverlay
+        worlds={WORLDS_META}
+        labelRefs={labelRefs}
+        hoveredId={hoveredId}
+        onHover={setHoveredId}
+        onSelect={handleSelectBuilding}
+      />
 
       {/* Subtle central-island dedication plaque & navigation hint */}
       <div className="pointer-events-none absolute bottom-4 inset-x-0 z-20 flex flex-col items-center gap-2 px-4">

@@ -15,7 +15,9 @@ import type {
   AquariumDecorKind,
   AquariumFish,
   AquariumState,
+  AtelierState,
   AudioSettings,
+  BouquetFlowerInstance,
   CatStage,
   CatState,
   CatToyItemId,
@@ -31,6 +33,7 @@ import type {
   PlantSpecies,
   PotStyle,
   RoomType,
+  SavedBouquet,
   SeasonType,
   StarColorHex,
   SurfaceKind,
@@ -40,6 +43,8 @@ import type {
   WorldId,
   WorldMeta,
 } from './types';
+import { computeBouquetArrangement } from '../worlds/FlowerAtelier/bouquetLayout';
+import { FLOWER_BY_ID, type FlowerSpeciesId } from '../worlds/FlowerAtelier/flowerCatalog';
 
 export const WORLDS_META: WorldMeta[] = [
   {
@@ -104,6 +109,13 @@ export const WORLDS_META: WorldMeta[] = [
     subtitle: 'تلسکوپ و تماشای صورت‌های فلکی',
     accentColor: '#7771A8',
     islandPosition: [2.6, 1.9, -6.2],
+  },
+  {
+    id: 'atelier',
+    title: 'گلفروشی',
+    subtitle: 'جایی برای کنار هم نشاندن رنگ‌ها و شکوفه‌ها',
+    accentColor: '#D9A9C5',
+    islandPosition: [6.85, 1.25, -0.15],
   },
 ];
 
@@ -280,6 +292,96 @@ export const DEFAULT_UNIVERSE_STATE: UniversePersistedState = {
     cafeWeather: 'sunny',
     cafeTime: 'sunset',
   },
+  atelier: (() => {
+    const starterRaw: BouquetFlowerInstance[] = [
+      {
+        uid: 'fl-init-1',
+        speciesId: 'peony',
+        colorHex: '#ebb3c4',
+        position: [0, 0.62, 0],
+        rotation: [0, 0, 0],
+        heightOffset: 0,
+        scale: 1,
+        source: 'catalog',
+      },
+      {
+        uid: 'fl-init-2',
+        speciesId: 'rose_pink',
+        colorHex: '#e69fb6',
+        position: [0, 0.58, 0],
+        rotation: [0, 0, 0],
+        heightOffset: 0,
+        scale: 1,
+        source: 'catalog',
+      },
+      {
+        uid: 'fl-init-3',
+        speciesId: 'rose_white',
+        colorHex: '#f7f3eb',
+        position: [0, 0.58, 0],
+        rotation: [0, 0, 0],
+        heightOffset: 0,
+        scale: 1,
+        source: 'catalog',
+      },
+      {
+        uid: 'fl-init-4',
+        speciesId: 'rose_classic',
+        colorHex: '#e7a994',
+        position: [0, 0.58, 0],
+        rotation: [0, 0, 0],
+        heightOffset: 0,
+        scale: 0.96,
+        source: 'catalog',
+      },
+      {
+        uid: 'fl-init-5',
+        speciesId: 'babys_breath',
+        colorHex: '#faf8f6',
+        position: [0, 0.6, 0],
+        rotation: [0, 0, 0],
+        heightOffset: 0,
+        scale: 1,
+        source: 'catalog',
+      },
+      {
+        uid: 'fl-init-6',
+        speciesId: 'lavender',
+        colorHex: '#8d7cc8',
+        position: [0, 0.65, 0],
+        rotation: [0, 0, 0],
+        heightOffset: 0,
+        scale: 1,
+        source: 'catalog',
+      },
+    ];
+    const arranged = computeBouquetArrangement(starterRaw, 'romantic_loose', 0.95, 1.04);
+    const starterBouquet: SavedBouquet = {
+      id: 'bouquet-starter-1',
+      name: 'دسته گل آغازین مبین و زهرا',
+      style: 'romantic_loose',
+      density: 0.95,
+      bouquetScale: 1.04,
+      flowers: arranged,
+      wrapping: {
+        paperStyle: 'matte_cream',
+        ribbonStyle: 'satin',
+        ribbonColor: '#d6b875',
+        greenery: 'eucalyptus',
+        accent: 'pearl_pins',
+        hasCard: true,
+        cardText: 'برای لبخند تو، دسته‌گلی از باغ کوچک ما',
+      },
+      createdAt: Date.now() - 3600000,
+      updatedAt: Date.now() - 3600000,
+    };
+    return {
+      schemaVersion: 1,
+      activeDraft: starterBouquet,
+      savedBouquets: [starterBouquet],
+      harvestedGreenhouse: {},
+    };
+  })(),
 };
 
 function computeCatStage(xp: number): CatStage {
@@ -369,6 +471,15 @@ interface UniverseStore extends UniversePersistedState {
   // Audio & Environment
   setAudioSettings: (patch: Partial<AudioSettings>) => void;
   setEnvironmentSettings: (patch: Partial<EnvironmentSettings>) => void;
+
+  // Flower Atelier
+  setActiveBouquetDraft: (draft: SavedBouquet, persistImmediate?: boolean) => void;
+  saveAtelierBouquet: (name: string) => SavedBouquet;
+  loadSavedBouquetIntoDraft: (id: string) => boolean;
+  deleteSavedBouquet: (id: string) => void;
+  harvestGreenhouseBloomForAtelier: (slotIndex: number) => PlantSpecies | null;
+  consumeHarvestedGreenhouseBloom: (species: PlantSpecies) => boolean;
+  refundHarvestedGreenhouseBloom: (species: PlantSpecies) => void;
 }
 
 const VALID_ROOMS = new Set<RoomType>([
@@ -626,6 +737,109 @@ function sanitizeHomeState(rawHome: unknown): { home: HomeState; repaired: boole
   };
 }
 
+function sanitizeSavedBouquet(raw: unknown, fallback: SavedBouquet): SavedBouquet {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return fallback;
+  }
+  const b = raw as Partial<SavedBouquet>;
+  const rawFlowers = Array.isArray(b.flowers) ? b.flowers : fallback.flowers;
+  const flowers: BouquetFlowerInstance[] = [];
+  const seen = new Set<string>();
+  for (let i = 0; i < rawFlowers.length; i++) {
+    const f = rawFlowers[i];
+    if (!f || typeof f !== 'object') continue;
+    const speciesId = typeof f.speciesId === 'string' && f.speciesId in FLOWER_BY_ID ? f.speciesId : 'rose_classic';
+    const meta = FLOWER_BY_ID[speciesId as FlowerSpeciesId];
+    const uid = typeof f.uid === 'string' && f.uid.trim() ? f.uid.trim() : `fl-rec-${i}`;
+    if (seen.has(uid)) continue;
+    seen.add(uid);
+    const pos = Array.isArray(f.position) ? f.position : [0, 0.58, 0];
+    const rot = Array.isArray(f.rotation) ? f.rotation : [0, 0, 0];
+    flowers.push({
+      uid,
+      speciesId,
+      colorHex: typeof f.colorHex === 'string' && /^#[0-9a-fA-F]{3,8}$/.test(f.colorHex) ? f.colorHex : meta.defaultColor,
+      position: [
+        typeof pos[0] === 'number' && Number.isFinite(pos[0]) ? Math.max(-0.8, Math.min(0.8, pos[0])) : 0,
+        typeof pos[1] === 'number' && Number.isFinite(pos[1]) ? Math.max(0.35, Math.min(1.25, pos[1])) : 0.58,
+        typeof pos[2] === 'number' && Number.isFinite(pos[2]) ? Math.max(-0.8, Math.min(0.8, pos[2])) : 0,
+      ],
+      rotation: [
+        typeof rot[0] === 'number' && Number.isFinite(rot[0]) ? rot[0] : 0,
+        typeof rot[1] === 'number' && Number.isFinite(rot[1]) ? rot[1] : 0,
+        typeof rot[2] === 'number' && Number.isFinite(rot[2]) ? rot[2] : 0,
+      ],
+      heightOffset:
+        typeof f.heightOffset === 'number' && Number.isFinite(f.heightOffset)
+          ? Math.max(-0.22, Math.min(0.28, f.heightOffset))
+          : 0,
+      scale:
+        typeof f.scale === 'number' && Number.isFinite(f.scale)
+          ? Math.max(0.65, Math.min(1.45, f.scale))
+          : 1,
+      source: f.source === 'greenhouse' ? 'greenhouse' : 'catalog',
+      greenhouseSlotIndex:
+        typeof f.greenhouseSlotIndex === 'number' && Number.isFinite(f.greenhouseSlotIndex)
+          ? f.greenhouseSlotIndex
+          : undefined,
+    });
+  }
+
+  return {
+    id: typeof b.id === 'string' && b.id.trim() ? b.id.trim() : `bouquet-${Date.now()}`,
+    name: typeof b.name === 'string' && b.name.trim() ? b.name.trim() : fallback.name,
+    style: b.style ?? fallback.style,
+    density:
+      typeof b.density === 'number' && Number.isFinite(b.density)
+        ? Math.max(0.6, Math.min(1.4, b.density))
+        : fallback.density,
+    bouquetScale:
+      typeof b.bouquetScale === 'number' && Number.isFinite(b.bouquetScale)
+        ? Math.max(0.75, Math.min(1.3, b.bouquetScale))
+        : fallback.bouquetScale,
+    flowers,
+    wrapping: {
+      ...fallback.wrapping,
+      ...(b.wrapping && typeof b.wrapping === 'object' ? b.wrapping : {}),
+    },
+    createdAt: typeof b.createdAt === 'number' && Number.isFinite(b.createdAt) ? b.createdAt : Date.now(),
+    updatedAt: typeof b.updatedAt === 'number' && Number.isFinite(b.updatedAt) ? b.updatedAt : Date.now(),
+  };
+}
+
+function sanitizeAtelierState(rawAtelier: unknown): AtelierState {
+  const def = DEFAULT_UNIVERSE_STATE.atelier!;
+  if (!rawAtelier || typeof rawAtelier !== 'object' || Array.isArray(rawAtelier)) {
+    return def;
+  }
+  const a = rawAtelier as Partial<AtelierState>;
+  const activeDraft = sanitizeSavedBouquet(a.activeDraft, def.activeDraft);
+  const rawList = Array.isArray(a.savedBouquets) ? a.savedBouquets : def.savedBouquets;
+  const savedBouquets: SavedBouquet[] = [];
+  const seenIds = new Set<string>();
+  for (const item of rawList) {
+    const clean = sanitizeSavedBouquet(item, def.activeDraft);
+    if (!seenIds.has(clean.id)) {
+      seenIds.add(clean.id);
+      savedBouquets.push(clean);
+    }
+  }
+  const harvested: Partial<Record<PlantSpecies, number>> = {};
+  if (a.harvestedGreenhouse && typeof a.harvestedGreenhouse === 'object') {
+    for (const [k, v] of Object.entries(a.harvestedGreenhouse)) {
+      if (VALID_PLANT_SPECIES.has(k as PlantSpecies) && typeof v === 'number' && Number.isFinite(v) && v > 0) {
+        harvested[k as PlantSpecies] = Math.floor(v);
+      }
+    }
+  }
+  return {
+    schemaVersion: 1,
+    activeDraft,
+    savedBouquets: savedBouquets.length > 0 ? savedBouquets.slice(0, 16) : def.savedBouquets,
+    harvestedGreenhouse: harvested,
+  };
+}
+
 function buildPersistedSnapshot(s: UniverseStore): UniversePersistedState {
   const now = Date.now();
   return {
@@ -644,6 +858,7 @@ function buildPersistedSnapshot(s: UniverseStore): UniversePersistedState {
     aquarium: s.aquarium,
     audio: s.audio,
     environment: s.environment,
+    atelier: s.atelier,
   };
 }
 
@@ -751,6 +966,7 @@ export const useUniverseStore = create<UniverseStore>((set, get) => ({
           ...(saved.environment && typeof saved.environment === 'object' ? saved.environment : {}),
           quality: normalizedQuality,
         },
+        atelier: sanitizeAtelierState(saved.atelier),
         hydrated: true,
       });
       get().tickCatNeeds();
@@ -1382,5 +1598,164 @@ export const useUniverseStore = create<UniverseStore>((set, get) => ({
   setEnvironmentSettings: (patch) => {
     set((s) => ({ environment: { ...s.environment, ...patch } }));
     schedulePersist(get);
+  },
+
+  setActiveBouquetDraft: (draft, persistImmediate = false) => {
+    set((s) => ({
+      atelier: {
+        ...(s.atelier ?? DEFAULT_UNIVERSE_STATE.atelier!),
+        activeDraft: {
+          ...draft,
+          updatedAt: Date.now(),
+        },
+      },
+    }));
+    schedulePersist(get, persistImmediate);
+  },
+
+  saveAtelierBouquet: (name) => {
+    const s = get();
+    const curAtelier = s.atelier ?? DEFAULT_UNIVERSE_STATE.atelier!;
+    const now = Date.now();
+    const trimmed = name.trim() || 'دسته‌گل ویژه مبین و زهرا';
+    const existingIdx = curAtelier.savedBouquets.findIndex((b) => b.id === curAtelier.activeDraft.id);
+    const nextBouquet: SavedBouquet = {
+      ...curAtelier.activeDraft,
+      id:
+        curAtelier.activeDraft.id && curAtelier.activeDraft.id !== 'bouquet-draft-new'
+          ? curAtelier.activeDraft.id
+          : `bouquet-${now}`,
+      name: trimmed,
+      flowers: curAtelier.activeDraft.flowers.map((f) => ({
+        ...f,
+        position: [...f.position] as [number, number, number],
+        rotation: [...f.rotation] as [number, number, number],
+      })),
+      wrapping: { ...curAtelier.activeDraft.wrapping },
+      createdAt: curAtelier.activeDraft.createdAt || now,
+      updatedAt: now,
+    };
+
+    const nextSaved =
+      existingIdx >= 0
+        ? curAtelier.savedBouquets.map((b, idx) => (idx === existingIdx ? nextBouquet : b))
+        : [nextBouquet, ...curAtelier.savedBouquets].slice(0, 16);
+
+    set({
+      starsCurrency: s.starsCurrency + (existingIdx >= 0 ? 4 : 15),
+      atelier: {
+        ...curAtelier,
+        activeDraft: nextBouquet,
+        savedBouquets: nextSaved,
+      },
+    });
+    schedulePersist(get, true);
+    return nextBouquet;
+  },
+
+  loadSavedBouquetIntoDraft: (id) => {
+    const s = get();
+    const curAtelier = s.atelier ?? DEFAULT_UNIVERSE_STATE.atelier!;
+    const found = curAtelier.savedBouquets.find((b) => b.id === id);
+    if (!found) return false;
+    set({
+      atelier: {
+        ...curAtelier,
+        activeDraft: {
+          ...found,
+          flowers: found.flowers.map((f) => ({
+            ...f,
+            position: [...f.position] as [number, number, number],
+            rotation: [...f.rotation] as [number, number, number],
+          })),
+          wrapping: { ...found.wrapping },
+        },
+      },
+    });
+    schedulePersist(get, true);
+    return true;
+  },
+
+  deleteSavedBouquet: (id) => {
+    set((s) => {
+      const curAtelier = s.atelier ?? DEFAULT_UNIVERSE_STATE.atelier!;
+      return {
+        atelier: {
+          ...curAtelier,
+          savedBouquets: curAtelier.savedBouquets.filter((b) => b.id !== id),
+        },
+      };
+    });
+    schedulePersist(get, true);
+  },
+
+  harvestGreenhouseBloomForAtelier: (slotIndex) => {
+    const s = get();
+    const slot = s.greenhouse.slots.find((sl) => sl.slotIndex === slotIndex);
+    if (!slot || !slot.species || slot.growthProgress < 82) return null;
+    const harvestedSpecies = slot.species;
+    const curAtelier = s.atelier ?? DEFAULT_UNIVERSE_STATE.atelier!;
+    const prevCount = curAtelier.harvestedGreenhouse[harvestedSpecies] ?? 0;
+
+    set({
+      starsCurrency: s.starsCurrency + 8,
+      greenhouse: {
+        ...s.greenhouse,
+        slots: s.greenhouse.slots.map((sl) =>
+          sl.slotIndex === slotIndex
+            ? {
+                ...sl,
+                // Gentle pruning back to bud stage preserves the planted species & pot in Greenhouse
+                growthProgress: 52,
+                lastWateredAt: Date.now(),
+              }
+            : sl
+        ),
+      },
+      atelier: {
+        ...curAtelier,
+        harvestedGreenhouse: {
+          ...curAtelier.harvestedGreenhouse,
+          [harvestedSpecies]: prevCount + 1,
+        },
+      },
+    });
+    schedulePersist(get, true);
+    return harvestedSpecies;
+  },
+
+  consumeHarvestedGreenhouseBloom: (species) => {
+    const s = get();
+    const curAtelier = s.atelier ?? DEFAULT_UNIVERSE_STATE.atelier!;
+    const count = curAtelier.harvestedGreenhouse[species] ?? 0;
+    if (count <= 0) return false;
+    set({
+      atelier: {
+        ...curAtelier,
+        harvestedGreenhouse: {
+          ...curAtelier.harvestedGreenhouse,
+          [species]: count - 1,
+        },
+      },
+    });
+    schedulePersist(get, true);
+    return true;
+  },
+
+  refundHarvestedGreenhouseBloom: (species) => {
+    set((s) => {
+      const curAtelier = s.atelier ?? DEFAULT_UNIVERSE_STATE.atelier!;
+      const count = curAtelier.harvestedGreenhouse[species] ?? 0;
+      return {
+        atelier: {
+          ...curAtelier,
+          harvestedGreenhouse: {
+            ...curAtelier.harvestedGreenhouse,
+            [species]: count + 1,
+          },
+        },
+      };
+    });
+    schedulePersist(get, true);
   },
 }));

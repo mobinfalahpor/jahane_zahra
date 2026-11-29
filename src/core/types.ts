@@ -8,7 +8,8 @@ export type WorldId =
   | 'greenhouse'
   | 'cafe'
   | 'aquarium'
-  | 'observatory';
+  | 'observatory'
+  | 'atelier';
 
 export interface WorldMeta {
   id: Exclude<WorldId, 'island'>;
@@ -235,6 +236,61 @@ export interface EnvironmentSettings {
   cafeTime: 'morning' | 'sunset' | 'night';
 }
 
+export interface BouquetFlowerInstance {
+  uid: string;
+  speciesId: string;
+  colorHex: string;
+  position: [number, number, number];
+  rotation: [number, number, number];
+  heightOffset: number;
+  scale: number;
+  source: 'catalog' | 'greenhouse';
+  greenhouseSlotIndex?: number;
+}
+
+export interface BouquetWrappingConfig {
+  paperStyle:
+    | 'matte_cream'
+    | 'soft_pink'
+    | 'white_textured'
+    | 'kraft'
+    | 'lavender'
+    | 'sage_green'
+    | 'translucent_floral'
+    | 'premium_layered';
+  ribbonStyle: 'satin' | 'velvet' | 'organza' | 'thin_cord' | 'double_layer' | 'grand_bow';
+  ribbonColor: string;
+  greenery: 'none' | 'eucalyptus' | 'fern' | 'ivy_mix';
+  accent: 'none' | 'pearl_pins' | 'wax_seal' | 'baby_star_twigs';
+  hasCard: boolean;
+  cardText: string;
+}
+
+export interface SavedBouquet {
+  id: string;
+  name: string;
+  style:
+    | 'classic_round'
+    | 'romantic_loose'
+    | 'vertical_elegant'
+    | 'wildflower'
+    | 'luxury_dense'
+    | 'minimalist';
+  density: number;
+  bouquetScale: number;
+  flowers: BouquetFlowerInstance[];
+  wrapping: BouquetWrappingConfig;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface AtelierState {
+  schemaVersion?: number;
+  activeDraft: SavedBouquet;
+  savedBouquets: SavedBouquet[];
+  harvestedGreenhouse: Partial<Record<PlantSpecies, number>>;
+}
+
 export interface UniversePersistedState {
   schemaVersion?: number;
   updatedAt?: number;
@@ -247,4 +303,5 @@ export interface UniversePersistedState {
   aquarium: AquariumState;
   audio: AudioSettings;
   environment: EnvironmentSettings;
+  atelier?: AtelierState;
 }

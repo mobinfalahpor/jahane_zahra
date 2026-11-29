@@ -422,8 +422,8 @@ export const CatActor3D: React.FC<CatActor3DProps> = ({
       headTiltZ = 0.16;
       earPitchX = -0.18;
     } else if (emotion === 'affectionate') {
-      targetUpperLid = -0.88;
-      targetLowerLid = 0.86;
+      targetUpperLid = -0.94;
+      targetLowerLid = 0.9;
       targetPupilW = 0.92;
       targetPupilH = 1.1;
     } else if (emotion === 'excited') {
